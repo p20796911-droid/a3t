@@ -56,9 +56,14 @@ main() {
     say "sshd 已存在: $(/usr/sbin/sshd -V 2>&1 | head -n1 || echo /usr/sbin/sshd)"
   fi
 
-  # ② frp 配置：运行时粘贴，不进仓库
+  # ② frp 配置：A3T_CFG_URL 指定则直接下载，否则运行时粘贴，不进仓库
+  if [ -n "${A3T_CFG_URL:-}" ]; then
+    say "从 A3T_CFG_URL 下载 frp 配置"
+    curl -fsSL "$A3T_CFG_URL" -o "$CONF" || die "下载配置失败: $A3T_CFG_URL"
+    chmod 600 "$CONF"
+  fi
   local REUSE=""
-  if [ -s "$CONF" ]; then
+  if [ -s "$CONF" ] && [ -z "${A3T_CFG_URL:-}" ]; then
     printf '检测到已有配置 %s。直接回车复用，输入 n 重新粘贴: ' "$CONF"
     read -r REUSE </dev/tty || REUSE=""
   fi
