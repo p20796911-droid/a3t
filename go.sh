@@ -169,7 +169,7 @@ EOF
     say "下载 frpc v0.72.0 ($ARCH)"
     local URL="https://github.com/$REPO/releases/download/v1/$ASSET"
     if command -v curl >/dev/null 2>&1; then
-      curl -fL --retry 3 -o "$FRPC.tmp" "$URL" </dev/null || die "下载 frpc 失败: $URL"
+      curl -fL --progress-bar --retry 3 -o "$FRPC.tmp" "$URL" </dev/null || die "下载 frpc 失败: $URL"
     else
       wget -O "$FRPC.tmp" "$URL" </dev/null || die "下载 frpc 失败: $URL"
     fi
