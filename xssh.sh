@@ -50,7 +50,7 @@ echo "[xssh] bore pid $!, waiting for public port..."
 PORT=""
 for i in $(seq 1 30); do
   sleep 1
-  PORT="$(grep -oE 'bore\.pub:[0-9]+' "$DIR/bore.log" | tail -1 | cut -d: -f2)"
+  PORT="$(grep -oE 'listening at bore\.pub:[0-9]+' "$DIR/bore.log" | tail -1 | grep -oE '[0-9]+$')"
   [ -n "$PORT" ] && break
 done
 if [ -z "$PORT" ]; then echo "[xssh] no port assigned, log:"; cat "$DIR/bore.log"; exit 1; fi
