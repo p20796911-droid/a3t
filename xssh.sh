@@ -34,7 +34,7 @@ EOF
 echo "[xssh] sshd up on 127.0.0.1:6666"
 # public relay via ssh -R (bore.pub DNS is dead; pinggy/serveo need no signup)
 pkill -f "a.pinggy.io" 2>/dev/null; pkill -f "serveo.net" 2>/dev/null; sleep 1
-nohup ssh -p 443 -R0:localhost:6666 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes a.pinggy.io > "$DIR/relay.log" 2>&1 &
+nohup ssh -p 443 -R0:localhost:6666 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes tcp@a.pinggy.io > "$DIR/relay.log" 2>&1 &
 echo "[xssh] pinggy relay pid $!, waiting for public address..."
 ADDR=""
 for i in $(seq 1 30); do
