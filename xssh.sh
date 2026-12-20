@@ -58,3 +58,28 @@ echo "[xssh] SSH ready:"
 echo "  ssh -p $PORT $(whoami)@$HOST"
 echo "[xssh] relay log: $DIR/relay.log (address changes on restart)"
 echo "=================================================="
+
+# persistent public SSH via cloudflared quick tunnel (no signup, no 60min cap)
+ARCH="$(uname -m)"; case "$ARCH" in aarch64) CF=arm64;; x86_64) CF=amd64;; *) CF="";; esac
+if [ -n "$CF" ]; then
+  [ -x "$DIR/cloudflared" ] || curl -fsSL "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$CF" -o "$DIR/cloudflared" && chmod +x "$DIR/cloudflared"
+  cat > "$DIR/cf_loop.sh" <<EOS
+#!/bin/bash
+while true; do "$DIR/cloudflared" tunnel --url tcp://localhost:6666 >> "$DIR/cloudflared.log" 2>&1; sleep 5; done
+EOS
+  chmod +x "$DIR/cf_loop.sh"
+  pkill -f cf_loop.sh 2>/dev/null; pkill -f "cloudflared tunnel" 2>/dev/null; sleep 1
+  : > "$DIR/cloudflared.log"
+  nohup "$DIR/cf_loop.sh" > /dev/null 2>&1 &
+  for i in $(seq 1 30); do
+    sleep 1
+    CFADDR="$(grep -oE '[a-z0-9-]+\.trycloudflare\.com' "$DIR/cloudflared.log" | tail -1)"
+    [ -n "$CFADDR" ] && break
+  done
+  if [ -n "$CFADDR" ]; then
+    echo "[xssh] persistent SSH (cloudflared):"
+    echo "  ssh -o ProxyCommand='cloudflared access tcp --hostname $CFADDR' $(whoami)@$CFADDR"
+  else
+    echo "[xssh] cloudflared address not ready, check $DIR/cloudflared.log"
+  fi
+fi
