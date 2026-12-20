@@ -32,30 +32,29 @@ EOF
 [ -f "$DIR/sshd.pid" ] && kill "$(cat "$DIR/sshd.pid")" 2>/dev/null; sleep 1
 "$SSHD" -f "$DIR/sshd_config" || { echo "[xssh] sshd failed to start"; exit 1; }
 echo "[xssh] sshd up on 127.0.0.1:6666"
-# bore client
-ARCH="$(uname -m)"; case "$ARCH" in
-  aarch64) BARCH=aarch64-unknown-linux-musl ;;
-  x86_64)  BARCH=x86_64-unknown-linux-musl ;;
-  *) echo "[xssh] unsupported arch $ARCH"; exit 1 ;;
-esac
-if [ ! -x "$DIR/bore" ]; then
-  echo "[xssh] downloading bore..."
-  curl -fsSL "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-$BARCH.tar.gz" -o "$DIR/bore.tgz" \
-    && tar -xzf "$DIR/bore.tgz" -C "$DIR" && chmod +x "$DIR/bore" \
-    || { echo "[xssh] bore download failed (github unreachable from container?)"; exit 1; }
-fi
-pkill -f "$DIR/bore local" 2>/dev/null; sleep 1
-nohup "$DIR/bore" local 6666 --to bore.pub > "$DIR/bore.log" 2>&1 &
-echo "[xssh] bore pid $!, waiting for public port..."
-PORT=""
+# public relay via ssh -R (bore.pub DNS is dead; pinggy/serveo need no signup)
+pkill -f "a.pinggy.io" 2>/dev/null; pkill -f "serveo.net" 2>/dev/null; sleep 1
+nohup ssh -p 443 -R0:localhost:6666 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes a.pinggy.io > "$DIR/relay.log" 2>&1 &
+echo "[xssh] pinggy relay pid $!, waiting for public address..."
+ADDR=""
 for i in $(seq 1 30); do
   sleep 1
-  PORT="$(grep -oE 'listening at bore\.pub:[0-9]+' "$DIR/bore.log" | tail -1 | grep -oE '[0-9]+$')"
-  [ -n "$PORT" ] && break
+  ADDR="$(grep -oE 'tcp://[A-Za-z0-9.-]+:[0-9]+' "$DIR/relay.log" | tail -1 | sed 's|tcp://||')"
+  [ -n "$ADDR" ] && break
 done
-if [ -z "$PORT" ]; then echo "[xssh] no port assigned, log:"; cat "$DIR/bore.log"; exit 1; fi
+if [ -z "$ADDR" ]; then
+  echo "[xssh] pinggy failed, trying serveo..."; cat "$DIR/relay.log"
+  nohup ssh -R 0:localhost:6666 -o StrictHostKeyChecking=no -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes serveo.net > "$DIR/relay.log" 2>&1 &
+  for i in $(seq 1 30); do
+    sleep 1
+    ADDR="$(grep -oE 'serveo.net:[0-9]+' "$DIR/relay.log" | tail -1)"
+    [ -n "$ADDR" ] && break
+  done
+fi
+if [ -z "$ADDR" ]; then echo "[xssh] relay failed, log:"; cat "$DIR/relay.log"; exit 1; fi
+HOST="${ADDR%:*}"; PORT="${ADDR##*:}"
 echo "=================================================="
 echo "[xssh] SSH ready:"
-echo "  ssh -p $PORT $(whoami)@bore.pub"
-echo "[xssh] bore log: $DIR/bore.log (port changes on restart)"
+echo "  ssh -p $PORT $(whoami)@$HOST"
+echo "[xssh] relay log: $DIR/relay.log (address changes on restart)"
 echo "=================================================="
