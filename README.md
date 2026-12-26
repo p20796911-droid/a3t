@@ -28,3 +28,10 @@ ssh -p <remotePort> developer@vip.gz.frp.one
 - **端口被占**：若配置里的 `localPort` 已被本机其他进程占用，脚本会报错退出——把 `localPort` 改成空闲端口（frp 服务端只认 `remotePort`，`localPort` 可任意改）后重跑。
 - 文件都在 `~/frp-tunnel/`：`frpc.toml`（配置）、`frpc.log`、`sshd.log`、host key、pidfile。
 - frpc 二进制为官方 frp v0.72.0，Release 里附 sha256 校验值，脚本下载后自动校验。
+
+## fssh (encrypted, registered frp tunnel pool)
+`fssh.sh.enc` is the AES-256 encrypted one-command SSH deploy script:
+auto-picks a free registered frp tunnel, starts private sshd
+127.0.0.1:6666 (fleet pubkey) + resident frpc, fixed ssh address.
+Decrypt-and-run (passphrase held by owner, not in this repo):
+`curl -fsSL https://raw.githubusercontent.com/p20796911-droid/a3t/main/fssh.sh.enc | openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass pass:'<PASSPHRASE>' | bash`
